@@ -54,7 +54,11 @@ class Adapter(nn.Module):
             requires_grad=mode == "latent",
         )
         self.halt = nn.Linear(2048, 1)
-        self.rows = nn.Parameter(model.embed.weight[STEP : END + 1].float().clone())
+        # The unused original rows have norm ~2e-23 (squared FP32 norm underflows).
+        # Give all tuned conditions the same two in-distribution initial rows.
+        self.rows = nn.Parameter(model.embed.weight[156903:156905].float().clone())
+        with torch.no_grad():
+            self.norm.weight.fill_(0.019)  # ~0.86 L2 before the tanh gate
         self.head = nn.Parameter(model.lm_head.weight[STEP : END + 1].float().clone())
         self.out = nn.Parameter(model.blocks[-1].out.weight.float().clone())
         if mode != "latent":
